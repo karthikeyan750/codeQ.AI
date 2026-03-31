@@ -1,0 +1,29 @@
+# ── Compiled Output ──────────────────────
+target/
+*.class
+*.jar
+*.war
+
+# ── IDE Files ────────────────────────────
+.settings/
+.classpath
+.project
+.idea/
+*.iml
+.vscode/
+
+# ── Secrets (NEVER push these) ───────────
+application.properties
+
+# ── Logs ─────────────────────────────────
+*.log
+logs/
+
+# ── OS Files ─────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Maven ────────────────────────────────
+.mvn/
+mvnw
+mvnw.cmd

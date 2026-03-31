@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>CodeQ.AI — Code Quality Intelligence Platform</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+/* ── CSS Variables (Dark Mode support) ──────────────── */
+:root {
+  --bg: linear-gradient(135deg,#eef2ff,#f0fdfa);
+  --card: #ffffff;
+  --text: #1e293b;
+  --sub: #64748b;
+  --border: #e2e8f0;
+  --input-bg: #f8fafc;
+  --primary: #4f46e5;
+  --secondary: #06b6d4;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --purple: #7c3aed;
+  --radius: 16px;
+  --shadow: 0 10px 30px rgba(0,0,0,0.08);
+}
+body.dark {
+  --bg: linear-gradient(135deg,#0f172a,#1e1b4b);
+  --card: #1e293b;
+  --text: #e2e8f0;
+  --sub: #94a3b8;
+  --border: #334155;
+  --input-bg: #0f172a;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:'Poppins',sans-serif; background:var(--bg); padding:30px; color:var(--text); transition:background .3s,color .3s; }
+
+/* ── Header ──────────────────────────────────────────── */
+.header { text-align:center; margin-bottom:32px; position:relative; }
+.header h1 { font-size:2rem; font-weight:700; background:linear-gradient(135deg,var(--primary),var(--secondary)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.header p { color:var(--sub); font-size:0.88rem; margin-top:4px; }
+.dark-toggle { position:absolute; top:0; right:0; background:var(--card); border:1px solid var(--border); color:var(--text); padding:8px 14px; border-radius:20px; cursor:pointer; font-weight:600; font-size:0.8rem; }
+
+/* ── Tabs ────────────────────────────────────────────── */
+.tabs { display:flex; gap:6px; margin-bottom:20px; flex-wrap:wrap; }
+.tab { padding:9px 18px; border-radius:20px; border:none; background:var(--card); color:var(--sub); font-weight:600; font-size:0.82rem; cursor:pointer; box-shadow:var(--shadow); transition:all .2s; }
+.tab.active { background:linear-gradient(135deg,var(--primary),var(--secondary)); color:#fff; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+
+/* ── Cards ───────────────────────────────────────────── */
+.card { background:var(--card); border-radius:var(--radius); padding:25px; box-shadow:var(--shadow); margin-bottom:22px; border:1px solid var(--border); }
+.section-title { font-weight:600; color:var(--text); font-size:0.95rem; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+
+/* ── Buttons ─────────────────────────────────────────── */
+button { background:linear-gradient(135deg,var(--primary),var(--secondary)); border:none; color:#fff; padding:10px 20px; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.82rem; margin:4px; transition:opacity .2s,transform .1s; }
+button:hover { opacity:.88; transform:translateY(-1px); }
+button:active { transform:translateY(0); }
+.btn-danger { background:linear-gradient(135deg,var(--danger),#f97316); }
+.btn-success { background:linear-gradient(135deg,var(--success),#06b6d4); }
+.btn-outline { background:transparent; border:2px solid var(--primary); color:var(--primary); }
+
+/* ── Toast Notifications ─────────────────────────────── */
+#toastContainer { position:fixed; top:20px; right:20px; z-index:9999; display:flex; flex-direction:column; gap:10px; }
+.toast { background:var(--card); border-radius:10px; padding:12px 18px; box-shadow:0 8px 24px rgba(0,0,0,0.15); display:flex; align-items:center; gap:10px; font-size:0.85rem; font-weight:500; color:var(--text); border-left:4px solid var(--primary); animation:slideIn .3s ease; min-width:280px; }
+.toast.success { border-color:var(--success); }
+.toast.error   { border-color:var(--danger); }
+.toast.warning { border-color:var(--warning); }
+@keyframes slideIn { from{transform:translateX(120%);opacity:0} to{transform:translateX(0);opacity:1} }
+@keyframes slideOut { from{transform:translateX(0);opacity:1} to{transform:translateX(120%);opacity:0} }
+
+/* ── Loading Spinner ─────────────────────────────────── */
+#loadingOverlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9998; align-items:center; justify-content:center; flex-direction:column; gap:16px; }
+#loadingOverlay.show { display:flex; }
+.spinner { width:52px; height:52px; border:5px solid #ffffff33; border-top-color:#fff; border-radius:50%; animation:spin 0.8s linear infinite; }
+.spinner-text { color:#fff; font-weight:600; font-size:1rem; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* ── Health Score ────────────────────────────────────── */
+.health-score-circle { width:90px; height:90px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:700; font-size:1.4rem; border:5px solid var(--success); color:var(--success); }
+.health-score-circle.warn { border-color:var(--warning); color:var(--warning); }
+.health-score-circle.bad  { border-color:var(--danger);  color:var(--danger); }
+.health-score-circle span { font-size:0.6rem; font-weight:500; color:var(--sub); }
+
+/* ── JVM Grid ────────────────────────────────────────── */
+.jvm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:8px; }
+.jvm-stat { background:var(--input-bg); border-radius:12px; padding:14px; text-align:center; border:1px solid var(--border); }
+.jvm-stat .val { font-size:1.4rem; font-weight:700; color:var(--primary); }
+.jvm-stat .lbl { font-size:0.7rem; color:var(--sub); margin-top:3px; }
+.jvm-bar-wrap { background:var(--border); border-radius:20px; height:10px; margin-top:10px; overflow:hidden; }
+.jvm-bar { height:100%; border-radius:20px; background:linear-gradient(90deg,var(--primary),var(--secondary)); transition:width .8s ease; }
+
+/* ── Severity Badges ─────────────────────────────────── */
+.badge { display:inline-block; font-size:0.68rem; padding:2px 8px; border-radius:20px; font-weight:600; margin-left:4px; }
+.badge-count { background:var(--primary); color:#fff; }
+.badge-critical { background:#fee2e2; color:#991b1b; }
+.badge-warning  { background:#fef9c3; color:#92400e; }
+.badge-info     { background:#dbeafe; color:#1e40af; }
+
+/* ── Lists ───────────────────────────────────────────── */
+ul { list-style:none; padding:0; }
+ul li { padding:8px 12px; border-radius:8px; margin-bottom:5px; font-size:0.83rem; cursor:pointer; transition:background .15s; display:flex; align-items:flex-start; gap:8px; color:var(--text); }
+
+#projectTree li { display:block !important; white-space:nowrap; }
+#projectTree ul { padding-left:16px; border-left:1px dashed var(--border); margin-left:8px; }
+ul li:hover { background:var(--input-bg); }
+.unused-file { color:var(--danger)!important; font-weight:600; }
+#smellList li      { border-left:3px solid var(--danger); }
+#deadCodeList li   { border-left:3px solid var(--purple); }
+#duplicateList li  { border-left:3px solid var(--warning); }
+#complexityList li { border-left:3px solid var(--secondary); }
+#aiSuggestionList li { background:linear-gradient(135deg,#f0fdf4,#ecfdf5); border-left:3px solid var(--success); color:#065f46; }
+body.dark #aiSuggestionList li { background:#064e3b22; color:#6ee7b7; }
+
+/* ── Code Viewer ─────────────────────────────────────── */
+#codeViewer { background:#0f172a; color:#e2e8f0; padding:16px; border-radius:10px; overflow:auto; height:420px; font-size:13px; }
+input[type=text], input[type=file] { background:var(--input-bg); border:1px solid var(--border); color:var(--text); padding:8px 12px; border-radius:8px; font-family:'Poppins',sans-serif; font-size:0.83rem; }
+
+/* ── History Table ───────────────────────────────────── */
+.history-table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+.history-table th { background:var(--primary); color:#fff; padding:10px 12px; text-align:left; }
+.history-table td { padding:9px 12px; border-bottom:1px solid var(--border); color:var(--text); }
+.history-table tr:hover td { background:var(--input-bg); }
+
+/* ── Compare Section ─────────────────────────────────── */
+.compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.compare-card { border-radius:12px; padding:18px; border:2px solid var(--border); }
+.compare-card.winner { border-color:var(--success); }
+.diff-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.82rem; }
+.diff-better { color:var(--success); font-weight:600; }
+.diff-worse  { color:var(--danger);  font-weight:600; }
+
+/* ── Trend Chart ─────────────────────────────────────── */
+#trendChart { max-height:280px; }
+
+/* ── Analysis layout ─────────────────────────────────── */
+.analysis-container { display:flex; gap:24px; flex-wrap:wrap; align-items:center; }
+.analysis-left { flex:1; min-width:260px; }
+.analysis-right { width:240px; height:240px; }
+.analysis-right canvas { width:100%!important; height:100%!important; }
+</style>
+</head>
+<body>
+
+<!-- ══ TOAST CONTAINER ═══════════════════════════════ -->
+<div id="toastContainer"></div>
+
+<!-- ══ LOADING OVERLAY ═══════════════════════════════ -->
+<div id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="spinner-text" id="spinnerText">Analyzing your project...</div>
+</div>
+
+<!-- ══ HEADER ════════════════════════════════════════ -->
+<div class="header">
+  <h1>⚡ CodeQ.AI</h1>
+  <p>AI-Powered Code Quality Intelligence Platform</p>
+  <button class="dark-toggle" onclick="toggleDark()">🌙 Dark Mode</button>
+</div>
+
+<!-- ══ TABS ══════════════════════════════════════════ -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('analyze')">🔍 Analyze</button>
+  <button class="tab" onclick="switchTab('compare')">⚖️ Compare</button>
+  <button class="tab" onclick="switchTab('history')">📋 History</button>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     TAB 1: ANALYZE
+════════════════════════════════════════════════════ -->
+<div id="tab-analyze" class="tab-content active">
+
+  <!-- Upload -->
+  <div class="card" style="text-align:center">
+    <h3 style="margin-bottom:14px">Upload Project ZIP</h3>
+    <input type="file" id="fileInput" accept=".zip">
+    <br><br>
+    <button onclick="uploadFile()">🔍 Analyze Project</button>
+  </div>
+
+  <!-- Summary -->
+  <div class="card">
+    <h3 id="resultTitle" style="margin-bottom:16px;color:var(--sub)">No project analyzed yet</h3>
+    <div class="analysis-container">
+      <div class="analysis-left" id="healthSection"></div>
+      <div class="analysis-right"><canvas id="myChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Trend Chart (appears after re-analysis) -->
+  <div class="card" id="trendCard" style="display:none">
+    <div class="section-title">📈 Health Score Trend (this session)</div>
+    <canvas id="trendChart"></canvas>
+  </div>
+
+  <!-- JVM Stats -->
+  <div class="card">
+    <div class="section-title">📊 Live JVM Health Monitor</div>
+    <div class="jvm-grid" id="jvmGrid">
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">Heap Used (MB)</div></div>
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">Heap Max (MB)</div></div>
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">Heap Free (MB)</div></div>
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">Heap Used %</div></div>
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">Non-Heap (MB)</div></div>
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">CPU Cores</div></div>
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">Uptime (s)</div></div>
+      <div class="jvm-stat"><div class="val">—</div><div class="lbl">JVM Version</div></div>
+    </div>
+    <div style="margin-top:12px">
+      <div style="font-size:0.78rem;color:var(--sub);margin-bottom:4px">Heap Usage</div>
+      <div class="jvm-bar-wrap"><div class="jvm-bar" id="heapBar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- Unused -->
+  <div class="card">
+    <div class="section-title">🗑️ Unused Files <span class="badge badge-count" id="unusedFilesCount">0</span></div>
+    <ul id="unusedFilesList"></ul>
+    <div class="section-title" style="margin-top:16px">📦 Unused Imports <span class="badge badge-count" id="unusedImportsCount">0</span></div>
+    <ul id="unusedList"></ul>
+  </div>
+
+  <!-- Project Explorer -->
+  <div class="card">
+    <div class="section-title">🗂️ Project Explorer</div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap">
+      <div style="flex:1;min-width:160px;border-right:1px solid var(--border);padding-right:12px">
+        <ul id="projectTree"></ul>
+      </div>
+      <div style="flex:2;min-width:260px;padding-left:10px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <input type="text" id="searchInput" placeholder="Search... (Ctrl+F)" style="flex:1;min-width:140px">
+          <button onclick="searchInCode()">Search</button>
+          <button onclick="clearSearch()">Clear</button>
+          <button onclick="prevMatch()">⬅</button>
+          <button onclick="nextMatch()">➡</button>
+          <span id="matchCount" style="font-weight:bold;font-size:0.82rem;align-self:center;color:var(--sub)"></span>
+        </div>
+        <pre id="codeViewer">Click a file to view its code...</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div style="text-align:center;margin-bottom:22px">
+    <button onclick="deleteSelected()">🗑️ Delete Selected</button>
+    <button onclick="downloadPDF()">📄 PDF Report</button>
+    <button class="btn-success" onclick="downloadExcel()">📊 Excel Report</button>
+  </div>
+
+  <!-- AI Suggestions -->
+  <div class="card">
+    <div class="section-title">🤖 AI Code Suggestions <small style="font-weight:400;color:var(--sub)">(Powered by Google Gemini)</small></div>
+    <ul id="aiSuggestionList"></ul>
+  </div>
+
+  <!-- Code Quality Sections with severity -->
+  <div class="card">
+    <div class="section-title">🐛 Code Smells <span class="badge badge-count" id="smellsCount">0</span></div>
+    <ul id="smellList"></ul>
+  </div>
+  <div class="card">
+    <div class="section-title">♻️ Duplicate Code <span class="badge badge-count" id="dupCount">0</span></div>
+    <ul id="duplicateList"></ul>
+  </div>
+  <div class="card">
+    <div class="section-title">🌀 High Complexity Methods <span class="badge badge-count" id="complexCount">0</span></div>
+    <ul id="complexityList"></ul>
+  </div>
+  <div class="card">
+    <div class="section-title">💀 Dead Code <span class="badge badge-count" id="deadCount">0</span></div>
+    <ul id="deadCodeList"></ul>
+  </div>
+
+  <!-- Dependency Graph -->
+  <div class="card">
+    <div class="section-title">🕸️ Class Dependency Graph</div>
+    <div id="dependencyGraph" style="height:420px;border-radius:10px;overflow:hidden;"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     TAB 2: COMPARE
+════════════════════════════════════════════════════ -->
+<div id="tab-compare" class="tab-content">
+  <div class="card">
+    <div class="section-title">⚖️ Compare Two Projects</div>
+    <p style="font-size:0.83rem;color:var(--sub);margin-bottom:16px">Upload two ZIP files to get a side-by-side quality comparison</p>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px">
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:0.8rem;font-weight:600;margin-bottom:6px;color:var(--sub)">Project A</div>
+        <input type="file" id="compareFileA" accept=".zip" style="width:100%">
+      </div>
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:0.8rem;font-weight:600;margin-bottom:6px;color:var(--sub)">Project B</div>
+        <input type="file" id="compareFileB" accept=".zip" style="width:100%">
+      </div>
+    </div>
+    <button onclick="compareProjects()">⚖️ Compare Now</button>
+  </div>
+
+  <div id="compareResult" style="display:none">
+    <div class="card" id="winnerCard" style="text-align:center;margin-bottom:16px"></div>
+    <div class="compare-grid" id="compareGrid"></div>
+    <div class="card" style="margin-top:16px">
+      <div class="section-title">📊 Diff Summary</div>
+      <div id="diffTable"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     TAB 3: HISTORY
+════════════════════════════════════════════════════ -->
+<div id="tab-history" class="tab-content">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div class="section-title" style="margin-bottom:0">📋 Analysis History</div>
+      <div>
+        <button onclick="loadHistory()">🔄 Refresh</button>
+        <button class="btn-danger" onclick="clearHistory()">🗑️ Clear All</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="history-table" id="historyTable">
+        <thead>
+          <tr>
+            <th>#</th><th>File</th><th>Health</th><th>Dead Code</th>
+            <th>Duplicates</th><th>Complexity</th><th>Smells</th><th>Analyzed At</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="9" style="text-align:center;color:var(--sub);padding:20px">No history yet. Analyze a project first.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════════ -->
+<script>
+// ── STATE ────────────────────────────────────────────────
+let chartInstance   = null
+let trendChartInst  = null
+let unusedFilesGlobal = []
+let lastAnalysisData  = null
+let currentMatches  = []
+let currentIndex    = 0
+let trendScores     = []
+let trendLabels     = []
+let darkMode        = false
+
+// ══════════════════════════════════════════════════════
+// DARK MODE
+// ══════════════════════════════════════════════════════
+function toggleDark() {
+  darkMode = !darkMode
+  document.body.classList.toggle("dark", darkMode)
+  document.querySelector(".dark-toggle").textContent = darkMode ? "☀️ Light Mode" : "🌙 Dark Mode"
+}
+
+// ══════════════════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"))
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"))
+  document.getElementById("tab-" + name).classList.add("active")
+  document.querySelectorAll(".tab")[["analyze","compare","history"].indexOf(name)].classList.add("active")
+  if (name === "history") loadHistory()
+}
+
+// ══════════════════════════════════════════════════════
+// TOAST NOTIFICATIONS
+// ══════════════════════════════════════════════════════
+function toast(msg, type = "info") {
+  const icons = { success:"✅", error:"❌", warning:"⚠️", info:"ℹ️" }
+  const t = document.createElement("div")
+  t.className = `toast ${type}`
+  t.innerHTML = `<span>${icons[type]||"ℹ️"}</span><span>${msg}</span>`
+  document.getElementById("toastContainer").appendChild(t)
+  setTimeout(() => { t.style.animation = "slideOut .3s ease forwards"; setTimeout(()=>t.remove(), 300) }, 3500)
+}
+
+// ══════════════════════════════════════════════════════
+// LOADING SPINNER
+// ══════════════════════════════════════════════════════
+function showLoading(msg = "Analyzing your project...") {
+  document.getElementById("spinnerText").textContent = msg
+  document.getElementById("loadingOverlay").classList.add("show")
+}
+function hideLoading() {
+  document.getElementById("loadingOverlay").classList.remove("show")
+}
+
+// ══════════════════════════════════════════════════════
+// UPLOAD & ANALYZE
+// ══════════════════════════════════════════════════════
+async function uploadFile() {
+  const file = document.getElementById("fileInput").files[0]
+  if (!file) { toast("Please select a ZIP file", "warning"); return }
+
+  showLoading("Analyzing project with Gemini AI... ⏳")
+  try {
+    const formData = new FormData()
+    formData.append("file", file)
+    const res  = await fetch("/api/upload", { method:"POST", body:formData })
+    const data = await res.json()
+    if (data.error) throw new Error(data.error)
+    lastAnalysisData  = data
+    unusedFilesGlobal = data.unusedFiles || []
+    trendScores = [data.healthScore]
+    trendLabels = ["Initial"]
+    updateUI(data)
+    toast("Analysis complete! Health: " + data.healthScore + "%", "success")
+  } catch(e) {
+    toast("Analysis failed: " + e.message, "error")
+  } finally {
+    hideLoading()
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// UPDATE ALL UI
+// ══════════════════════════════════════════════════════
+function updateUI(data) {
+  document.getElementById("resultTitle").innerText =
+    "📁 " + data.fileName + "   |   Waste: " + data.unusedPercentage + "%"
+
+  updateHealthSection(data)
+  updateDonutChart(data)
+  updateJvmPanel(data)
+  updateList("unusedFilesList", data.unusedFiles, true)
+  updateBadge("unusedFilesCount", data.unusedFiles)
+  updateList("unusedList", data.unusedImports)
+  updateBadge("unusedImportsCount", data.unusedImports)
+  updateListWithSeverity("smellList",       data.codeSmells,              "warning")
+  updateListWithSeverity("duplicateList",   data.duplicateCodes,          "warning")
+  updateListWithSeverity("complexityList",  data.highComplexityMethods,   "warning")
+  updateListWithSeverity("deadCodeList",    data.deadCodeMethods,         "critical")
+  updateBadge("smellsCount",   data.codeSmells)
+  updateBadge("dupCount",      data.duplicateCodes)
+  updateBadge("complexCount",  data.highComplexityMethods)
+  updateBadge("deadCount",     data.deadCodeMethods)
+  updateList("aiSuggestionList", data.aiSuggestions)
+  const tree = document.getElementById("projectTree")
+  tree.innerHTML = ""
+  if (data.projectTree) renderTree(data.projectTree, tree, "")
+  renderDependencyGraph(data.dependencyGraph)
+}
+
+// ── Health Section with penalty bars ─────────────────
+function updateHealthSection(data) {
+  const score = data.healthScore || 0
+  const cls   = score >= 70 ? "" : score >= 40 ? "warn" : "bad"
+  const penalties = [
+    { label:"Unused Imports", val:data.penaltyUnusedImports??0, max:25, color:"#ef4444" },
+    { label:"Dead Code",      val:data.penaltyDeadCode??0,      max:25, color:"#7c3aed" },
+    { label:"Complexity",     val:data.penaltyComplexity??0,    max:20, color:"#f59e0b" },
+    { label:"Code Smells",    val:data.penaltyCodeSmells??0,    max:15, color:"#f97316" },
+    { label:"Duplicates",     val:data.penaltyDuplicates??0,    max:15, color:"#0ea5e9" },
+  ]
+  const bars = penalties.map(p => `
+    <div style="margin-bottom:7px">
+      <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--sub);margin-bottom:2px">
+        <span>${p.label}</span>
+        <span style="font-weight:600;color:${p.val>0?p.color:'#10b981'}">-${p.val} pts</span>
+      </div>
+      <div style="background:var(--border);border-radius:20px;height:7px;overflow:hidden">
+        <div style="width:${(p.val/p.max)*100}%;height:100%;background:${p.color};border-radius:20px;transition:width .8s"></div>
+      </div>
+    </div>`).join("")
+  document.getElementById("healthSection").innerHTML = `
+    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div class="health-score-circle ${cls}">${score}<span>/ 100</span></div>
+        <div style="font-size:0.7rem;text-align:center;margin-top:6px;color:var(--sub)">
+          ${score>=70?"✅ Good":score>=40?"⚠️ Fair":"❌ Poor"}
+        </div>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <div style="font-weight:600;font-size:0.82rem;margin-bottom:10px">Score Breakdown</div>
+        ${bars}
+      </div>
+      <div style="font-size:0.78rem;color:var(--sub);align-self:center;line-height:1.8">
+        Total: ${data.totalPackages}<br>Used: ${data.usedPackages}<br>Unused: ${data.unusedPackages}
+      </div>
+    </div>`
+}
+
+// ── Donut Chart ───────────────────────────────────────
+function updateDonutChart(data) {
+  if (chartInstance) chartInstance.destroy()
+  chartInstance = new Chart(document.getElementById("myChart"), {
+    type:"doughnut",
+    data:{ labels:["Used","Unused"],
+           datasets:[{ data:[data.usedPackages,data.unusedPackages],
+             backgroundColor:["#10b981","#ef4444"], borderWidth:0 }] },
+    options:{ plugins:{ legend:{ position:"bottom" } }, cutout:"65%" }
+  })
+}
+
+// ── Trend Chart ───────────────────────────────────────
+function updateTrendChart() {
+  if (trendScores.length < 2) return
+  document.getElementById("trendCard").style.display = "block"
+  if (trendChartInst) trendChartInst.destroy()
+  trendChartInst = new Chart(document.getElementById("trendChart"), {
+    type:"line",
+    data:{
+      labels: trendLabels,
+      datasets:[{ label:"Health Score", data:trendScores, borderColor:"#4f46e5",
+        backgroundColor:"#4f46e522", tension:0.4, fill:true, pointRadius:5,
+        pointBackgroundColor:"#4f46e5" }]
+    },
+    options:{ scales:{ y:{ min:0, max:100 } }, plugins:{ legend:{ display:false } } }
+  })
+}
+
+// ── JVM Stats Panel ───────────────────────────────────
+function updateJvmPanel(data) {
+  const stats = [
+    { val:data.jvmHeapUsedMB??"—",   lbl:"Heap Used (MB)" },
+    { val:data.jvmHeapMaxMB??"—",    lbl:"Heap Max (MB)" },
+    { val:data.jvmHeapFreeMB??"—",   lbl:"Heap Free (MB)" },
+    { val:(data.jvmHeapUsedPercent!=null?data.jvmHeapUsedPercent+"%":"—"), lbl:"Heap Used %" },
+    { val:data.jvmNonHeapUsedMB??"—",lbl:"Non-Heap (MB)" },
+    { val:data.availableProcessors??"—", lbl:"CPU Cores" },
+    { val:data.jvmUptimeSeconds??"—",lbl:"Uptime (s)" },
+    { val:data.jvmVersion??"—",      lbl:"JVM Version" },
+  ]
+  document.getElementById("jvmGrid").innerHTML = stats.map(s =>
+    `<div class="jvm-stat"><div class="val">${s.val}</div><div class="lbl">${s.lbl}</div></div>`
+  ).join("")
+  if (data.jvmHeapUsedPercent != null)
+    document.getElementById("heapBar").style.width = data.jvmHeapUsedPercent + "%"
+}
+
+// ── List with Severity Badges ─────────────────────────
+function updateListWithSeverity(id, data, defaultSeverity = "warning") {
+  const ul = document.getElementById(id)
+  ul.innerHTML = ""
+  if (!data || data.length === 0) {
+    ul.innerHTML = `<li style="color:var(--sub);cursor:default">✅ None detected</li>`; return
+  }
+  data.forEach(item => {
+    const severity = item.toLowerCase().includes("never") || item.toLowerCase().includes("dead")
+      ? "critical" : defaultSeverity
+    const li = document.createElement("li")
+    li.innerHTML = `<span class="badge badge-${severity}">${severity.toUpperCase()}</span><span>${item}</span>`
+    li.onclick = () => handleIssueClick(item)
+    ul.appendChild(li)
+  })
+}
+
+function updateList(id, data, isUnused = false) {
+  const ul = document.getElementById(id)
+  ul.innerHTML = ""
+  if (!data || data.length === 0) {
+    ul.innerHTML = `<li style="color:var(--sub);cursor:default">✅ None detected</li>`; return
+  }
+  data.forEach(item => {
+    const li = document.createElement("li")
+    li.textContent = item
+    li.onclick = () => handleIssueClick(item)
+    if (isUnused) li.classList.add("unused-file")
+    ul.appendChild(li)
+  })
+}
+
+function updateBadge(id, data) {
+  const el = document.getElementById(id)
+  if (el) el.textContent = data ? data.length : 0
+}
+
+// ══════════════════════════════════════════════════════
+// ISSUE CLICK → OPEN FILE
+// ══════════════════════════════════════════════════════
+function handleIssueClick(issue) {
+  let parts = issue.split("→")
+  if (parts.length < 2) return
+  let fileName   = parts[0].trim()
+  let methodName = parts[1].split("(")[0].trim()
+  let path = findFilePath(fileName, lastAnalysisData?.projectTree, "")
+  if (path) { switchTab("analyze"); openFileContent(path, methodName) }
+}
+function findFilePath(fileName, node, cur) {
+  if (!node) return null
+  for (let key in node) {
+    if (node[key] === null) { if (key === fileName) return cur + key }
+    else { let r = findFilePath(fileName, node[key], cur + key + "/"); if (r) return r }
+  }
+  return null
+}
+
+// ══════════════════════════════════════════════════════
+// CODE VIEWER
+// ══════════════════════════════════════════════════════
+async function openFileContent(path, scrollToMethod = null) {
+  try {
+    const res  = await fetch("/api/file-content?path=" + encodeURIComponent(path))
+    let text   = await res.text()
+    text = text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    let lang = "plaintext"
+    if (path.endsWith(".java")) lang = "java"
+    else if (path.endsWith(".py")) lang = "python"
+    else if (path.endsWith(".js"))  lang = "javascript"
+    else if (path.endsWith(".html")) lang = "html"
+
+    const viewer = document.getElementById("codeViewer")
+    viewer.innerHTML = `<div style="display:flex">
+      <div id="lineNumbers" style="text-align:right;padding-right:10px;border-right:1px solid #334155;color:#475569;user-select:none;min-width:36px"></div>
+      <pre style="margin:0;padding-left:12px;overflow:auto;width:100%"><code id="codeBlock" class="language-${lang}">${text}</code></pre>
+    </div>`
+
+    const cb = document.getElementById("codeBlock")
+    hljs.highlightElement(cb)
+    const lines = cb.innerText.split("\n").length
+    let nums = ""
+    for (let i = 1; i <= lines; i++) nums += i + "<br>"
+    document.getElementById("lineNumbers").innerHTML = nums
+
+    // Highlight dead code
+    if (lastAnalysisData?.deadCodeMethods) {
+      let html = cb.innerHTML
+      lastAnalysisData.deadCodeMethods.forEach(item => {
+        let mn = item.split("→")[1]?.split("(")[0]?.trim()
+        if (mn) html = html.replace(new RegExp(`\\b${mn}\\b`,"g"),
+          `<span style="background:#7c3aed;color:#fff;padding:1px 4px;border-radius:3px">${mn}</span>`)
+      })
+      cb.innerHTML = html
+    }
+
+    if (scrollToMethod) {
+      setTimeout(() => {
+        let t = cb.innerText, idx = t.indexOf(scrollToMethod)
+        if (idx !== -1) {
+          let ln = t.substring(0, idx).split("\n").length
+          viewer.scrollTo({ top:(ln-5)*(cb.clientHeight/lines), behavior:"smooth" })
+          let hl = cb.innerHTML.split("\n")
+          hl[ln-1] = `<span style="background:#fbbf24;color:#000;display:block">${hl[ln-1]}</span>`
+          cb.innerHTML = hl.join("\n")
+        }
+      }, 300)
+    }
+  } catch(e) {
+    document.getElementById("codeViewer").textContent = "Error: " + e.message
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// SEARCH
+// ══════════════════════════════════════════════════════
+function searchInCode() {
+  const kw = document.getElementById("searchInput").value.trim()
+  if (!kw) return
+  const cb = document.getElementById("codeBlock")
+  if (!cb) return
+  const text  = cb.innerText
+  const regex = new RegExp(kw,"gi")
+  currentMatches = []
+  let m
+  while ((m = regex.exec(text)) !== null) currentMatches.push(m.index)
+  if (!currentMatches.length) { toast("No matches found","warning"); return }
+  cb.innerHTML = text.replace(regex, x => `<span style="background:#fbbf24;color:#000">${x}</span>`)
+  currentIndex = 0; updateMatchUI(); scrollToMatch()
+}
+function nextMatch() { if (!currentMatches.length) return; currentIndex=(currentIndex+1)%currentMatches.length; updateMatchUI();scrollToMatch() }
+function prevMatch() { if (!currentMatches.length) return; currentIndex=(currentIndex-1+currentMatches.length)%currentMatches.length; updateMatchUI();scrollToMatch() }
+function updateMatchUI() {
+  document.getElementById("matchCount").textContent = (currentIndex+1)+" / "+currentMatches.length
+  const cb=document.getElementById("codeBlock"), kw=document.getElementById("searchInput").value
+  let cnt=0
+  cb.innerHTML=cb.innerText.replace(new RegExp(kw,"gi"),x=>`<span style="background:${cnt++===currentIndex?"#f97316":"#fbbf24"};color:#000">${x}</span>`)
+}
+function scrollToMatch() {
+  const cb=document.getElementById("codeBlock"), v=document.getElementById("codeViewer")
+  const t=cb.innerText, ln=t.substring(0,currentMatches[currentIndex]).split("\n").length
+  v.scrollTo({top:(ln-5)*(cb.clientHeight/t.split("\n").length),behavior:"smooth"})
+}
+function clearSearch() {
+  const cb=document.getElementById("codeBlock"); if(cb) cb.innerHTML=cb.innerText
+  document.getElementById("searchInput").value=""
+  document.getElementById("matchCount").textContent=""; currentMatches=[]
+}
+document.addEventListener("keydown", e => { if(e.ctrlKey&&e.key==="f"){e.preventDefault();document.getElementById("searchInput").focus()} })
+
+// ══════════════════════════════════════════════════════
+// PROJECT TREE
+// ══════════════════════════════════════════════════════
+function renderTree(node, parent, cur) {
+  Object.keys(node).forEach(key => {
+    const li = document.createElement("li")
+    if (node[key] !== null) {
+    	li.innerHTML = `<strong style="display:block;padding:4px 0;cursor:pointer">📁 ${key}</strong>`
+      const ul = document.createElement("ul")
+      renderTree(node[key], ul, cur+key+"/")
+      li.appendChild(ul)
+      li.onclick = e => { e.stopPropagation(); ul.style.display = ul.style.display==="none"?"block":"none" }
+    } else {
+      const full = cur + key
+      const cb = document.createElement("input")
+      cb.type="checkbox"; cb.classList.add("delete-checkbox"); cb.value=full; cb.style.marginRight="6px"
+      cb.onclick = e => e.stopPropagation()
+      const sp = document.createElement("span")
+      sp.textContent = "📄 " + key; sp.style.cursor="pointer"
+      sp.onclick = e => { e.stopPropagation(); openFileContent(full) }
+      li.appendChild(cb); li.appendChild(sp)
+      if (unusedFilesGlobal.includes(full)) li.classList.add("unused-file")
+    }
+    parent.appendChild(li)
+  })
+}
+
+// ══════════════════════════════════════════════════════
+// DELETE & REANALYZE
+// ══════════════════════════════════════════════════════
+async function deleteSelected() {
+  const selected = [...document.querySelectorAll(".delete-checkbox:checked")].map(c=>c.value)
+  if (!selected.length) { toast("Select files to delete","warning"); return }
+  showLoading("Deleting files and re-analyzing...")
+  try {
+    const res  = await fetch("/api/delete",{ method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({files:selected}) })
+    const data = await res.json()
+    toast(data.message,"success")
+    await refreshAnalysis()
+  } catch(e) { toast("Delete failed: "+e.message,"error") }
+  finally { hideLoading() }
+}
+
+async function refreshAnalysis() {
+  showLoading("Re-analyzing project...")
+  try {
+    const res    = await fetch("/api/reanalyze")
+    const result = await res.json()
+    const data   = result.newReport || result
+    lastAnalysisData  = data
+    unusedFilesGlobal = data.unusedFiles || []
+    trendScores.push(data.healthScore)
+    trendLabels.push("Pass " + trendScores.length)
+    updateUI(data)
+    updateTrendChart()
+    if (result.improvement !== undefined) {
+      const imp = result.improvement
+      toast(`Health changed by ${imp > 0 ? "+" : ""}${imp} pts (${result.beforeHealth} → ${result.afterHealth})`,
+            imp >= 0 ? "success" : "warning")
+    }
+  } catch(e) { toast("Re-analysis failed: "+e.message,"error") }
+  finally { hideLoading() }
+}
+
+// ══════════════════════════════════════════════════════
+// COMPARE TWO PROJECTS
+// ══════════════════════════════════════════════════════
+async function compareProjects() {
+  const fa = document.getElementById("compareFileA").files[0]
+  const fb = document.getElementById("compareFileB").files[0]
+  if (!fa || !fb) { toast("Please select both ZIP files","warning"); return }
+  showLoading("Analyzing both projects...")
+  try {
+    const fd = new FormData(); fd.append("fileA",fa); fd.append("fileB",fb)
+    const res  = await fetch("/api/compare",{method:"POST",body:fd})
+    const data = await res.json()
+    renderCompareResult(data)
+    toast("Comparison complete!","success")
+  } catch(e) { toast("Compare failed: "+e.message,"error") }
+  finally { hideLoading() }
+}
+
+function renderCompareResult(data) {
+  const {projectA, projectB, winner, diff} = data
+  document.getElementById("compareResult").style.display = "block"
+
+  const scoreA = projectA.healthScore, scoreB = projectB.healthScore
+  document.getElementById("winnerCard").innerHTML = `
+    <div style="font-size:1.1rem;font-weight:700;color:var(--success)">
+      🏆 Winner: ${winner === "Tie" ? "It's a Tie!" : winner}
+    </div>
+    <div style="color:var(--sub);font-size:0.82rem;margin-top:4px">
+      ${projectA.fileName}: ${scoreA}% &nbsp;|&nbsp; ${projectB.fileName}: ${scoreB}%
+    </div>`
+
+  const renderCard = (p, isWinner) => `
+    <div class="compare-card ${isWinner?"winner":""}">
+      <div style="font-weight:700;font-size:0.9rem;margin-bottom:14px">${p.fileName} ${isWinner?"🏆":""}</div>
+      <div class="health-score-circle ${p.healthScore>=70?"":p.healthScore>=40?"warn":"bad"}" style="margin-bottom:12px">${p.healthScore}<span>/100</span></div>
+      ${[
+        ["Dead Code",     p.deadCodeCount],
+        ["Duplicates",    p.duplicateCount],
+        ["Complexity",    p.complexCount],
+        ["Code Smells",   p.smellCount],
+        ["Unused Files",  p.unusedFileCount],
+        ["Unused Imports",p.unusedPackages],
+      ].map(([k,v]) => `<div class="diff-row"><span>${k}</span><span style="font-weight:600">${v}</span></div>`).join("")}
+    </div>`
+
+  document.getElementById("compareGrid").innerHTML =
+    renderCard(projectA, winner===projectA.fileName) +
+    renderCard(projectB, winner===projectB.fileName)
+
+  const diffEntries = [
+    ["Health Score",  diff.healthScoreDiff,  true],
+    ["Dead Code",     diff.deadCodeDiff,      false],
+    ["Duplicates",    diff.duplicateDiff,     false],
+    ["Complexity",    diff.complexDiff,       false],
+    ["Code Smells",   diff.smellDiff,         false],
+    ["Unused Imports",diff.unusedImportsDiff, false],
+  ]
+  document.getElementById("diffTable").innerHTML = diffEntries.map(([k,v,higher]) => {
+    const better = higher ? v > 0 : v < 0
+    const cls    = v === 0 ? "" : better ? "diff-better" : "diff-worse"
+    return `<div class="diff-row">
+      <span>${k}</span>
+      <span class="${cls}">${v>0?"+":""}${v} (B vs A)</span>
+    </div>`
+  }).join("")
+}
+
+// ══════════════════════════════════════════════════════
+// HISTORY
+// ══════════════════════════════════════════════════════
+async function loadHistory() {
+  try {
+    const res  = await fetch("/api/history")
+    const data = await res.json()
+    const tbody = document.getElementById("historyBody")
+    if (!data.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--sub);padding:20px">No history yet.</td></tr>`
+      return
+    }
+    tbody.innerHTML = data.map((h,i) => `
+      <tr>
+        <td>${i+1}</td>
+        <td>${h.fileName}</td>
+        <td><span style="font-weight:700;color:${h.healthScore>=70?"#10b981":h.healthScore>=40?"#f59e0b":"#ef4444"}">${h.healthScore}%</span></td>
+        <td>${h.deadCodeCount}</td>
+        <td>${h.duplicateCount}</td>
+        <td>${h.complexMethodCount}</td>
+        <td>${h.codeSmellCount}</td>
+        <td style="color:var(--sub);font-size:0.75rem">${new Date(h.analyzedAt).toLocaleString()}</td>
+        <td><button class="btn-danger" style="padding:4px 10px;font-size:0.75rem" onclick="deleteHistoryEntry(${h.id})">✕</button></td>
+      </tr>`).join("")
+  } catch(e) { toast("Failed to load history","error") }
+}
+
+async function deleteHistoryEntry(id) {
+  await fetch("/api/history/"+id,{method:"DELETE"})
+  toast("Entry deleted","success")
+  loadHistory()
+}
+
+async function clearHistory() {
+  if (!confirm("Clear all history?")) return
+  await fetch("/api/history",{method:"DELETE"})
+  toast("History cleared","success")
+  loadHistory()
+}
+
+// ══════════════════════════════════════════════════════
+// EXPORTS
+// ══════════════════════════════════════════════════════
+async function downloadExcel() {
+  if (!lastAnalysisData) { toast("Analyze a project first","warning"); return }
+  showLoading("Generating Excel report...")
+  try {
+    const res = await fetch("/api/export/excel",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(lastAnalysisData)
+    })
+    const blob = await res.blob()
+    const url  = URL.createObjectURL(blob)
+    const a    = document.createElement("a")
+    a.href=url; a.download="CodeQAI_Report.xlsx"; a.click()
+    URL.revokeObjectURL(url)
+    toast("Excel report downloaded!","success")
+  } catch(e) { toast("Export failed: "+e.message,"error") }
+  finally { hideLoading() }
+}
+
+async function downloadPDF() {
+  if (!lastAnalysisData) { toast("Analyze a project first","warning"); return }
+  const {jsPDF} = window.jspdf
+  const doc = new jsPDF()
+  const d = lastAnalysisData
+  let y = 10
+  doc.setFontSize(18); doc.setTextColor(79,70,229)
+  doc.text("CodeQ.AI — Code Quality Report",10,y); y+=10
+  doc.setFontSize(11); doc.setTextColor(30,41,59)
+  doc.text("File: "+d.fileName,10,y+=8)
+  doc.text("Health Score: "+d.healthScore+"%",10,y+=7)
+  doc.text("Unused %: "+d.unusedPercentage+"%",10,y+=7)
+  doc.text("JVM: "+d.jvmVersion+" | Heap: "+d.jvmHeapUsedMB+"MB/"+d.jvmHeapMaxMB+"MB",10,y+=7)
+  const secs = [
+    ["AI Suggestions",d.aiSuggestions],["Dead Code",d.deadCodeMethods],
+    ["Code Smells",d.codeSmells],["Duplicates",d.duplicateCodes],
+    ["Complexity",d.highComplexityMethods],["Unused Files",d.unusedFiles]
+  ]
+  for (const [title,items] of secs) {
+    if (!items?.length) continue
+    if (y>265){doc.addPage();y=10}
+    doc.setFontSize(12);doc.setTextColor(79,70,229)
+    doc.text(title+" ("+items.length+")",10,y+=8)
+    doc.setFontSize(9);doc.setTextColor(30,41,59)
+    for (const item of items.slice(0,12)) {
+      if (y>275){doc.addPage();y=10}
+      doc.text("• "+item.substring(0,100),14,y+=6)
+    }
+    if(items.length>12) doc.text("  ...and "+(items.length-12)+" more",14,y+=6)
+  }
+  doc.save("CodeQAI_Report.pdf")
+  toast("PDF downloaded!","success")
+}
+
+// ══════════════════════════════════════════════════════
+// DEPENDENCY GRAPH
+// ══════════════════════════════════════════════════════
+function renderDependencyGraph(graphData) {
+  if (!graphData) return
+  const nodes=[], edges=[]
+  for (let cls in graphData) {
+    nodes.push({id:cls,label:cls})
+    graphData[cls].forEach(dep=>edges.push({from:cls,to:dep}))
+  }
+  new vis.Network(document.getElementById("dependencyGraph"),
+    {nodes:new vis.DataSet(nodes),edges:new vis.DataSet(edges)},
+    {nodes:{shape:"dot",size:18,font:{size:13,face:"Poppins"},
+      color:{background:"#4f46e5",border:"#4338ca",highlight:{background:"#06b6d4"}}},
+     edges:{arrows:"to",color:"#94a3b8",smooth:{type:"cubicBezier"}},
+     physics:{enabled:true}})
+}
+</script>
+</body>
+</html>
